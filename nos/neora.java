@@ -1,257 +1,238 @@
 package neora.core;
 
-import java.util.HashSet;
-import java.util.Set;
+import java.util.List;
+import java.util.Optional;
 
 // ============================================================
-// 1. Fundamental Entity
+// Entity ID
 // ============================================================
 
 /**
- * Entity is the fundamental identifiable unit in Neora.
+ * Opaque global logical identity.
+ * The protocol-level byte layout is not defined here.
+ */
+public record EntityId(byte[] value) {
+}
+
+
+// ============================================================
+// Entity
+// ============================================================
+
+/**
+ * Logical base model.
+ *
+ * All data, metadata, resources, and runtime instances are
+ * represented as Entities at the API contract level.
+ *
+ * Physical representation may use inline kernel primitives.
  */
 public class Entity {
 
-    public final EntityId id;
+    private final EntityId id;
 
-    public Set<Tag> tags;
+    private final Kind kind;
 
-    public Type type;
-
-    public Class entityClass;
-
-    public Text name;
-
-    public EntityId owner;
-
-    public Entity(EntityId id) {
+    public Entity(EntityId id, Kind kind) {
         this.id = id;
+        this.kind = kind;
     }
-}
 
-record EntityId(String value) {}
-
-
-// ============================================================
-// 2. Tag
-// ============================================================
-
-/**
- * Tag is itself an Entity.
- * Its internal representation is TODO.
- */
-class Tag extends Entity {
-
-    Tag(EntityId id) {
-        super(id);
+    public EntityId id() {
+        return id;
     }
-}
 
-
-// ============================================================
-// 3. Type
-// ============================================================
-
-class Type extends Entity {
-
-    public final Mutability mutability;
-
-    public final Structure structure;
-
-    Type(
-        EntityId id,
-        Mutability mutability,
-        Structure structure
-    ) {
-        super(id);
-        this.mutability = mutability;
-        this.structure = structure;
+    public Kind kind() {
+        return kind;
     }
+
+    // Core metadata is logically represented through Tags.
+    // Physical inline representation is an implementation detail.
 }
 
-enum Mutability {
-    MUTABLE,
-    IMMUTABLE
+
+// ============================================================
+// Kind = Form × Mutability
+// ============================================================
+
+public record Kind(
+    Form form,
+    Mutability mutability
+) {
 }
 
-enum Structure {
+public enum Form {
     BLOCK,
     STREAM
 }
 
+public enum Mutability {
+    MUTABLE,
+    IMMUTABLE
+}
+
 
 // ============================================================
-// 4. Class
+// Tag
 // ============================================================
 
 /**
- * Class describes the classification of an Entity.
- * Inheritance and constraints are TODO.
+ * A Tag describes an Entity's attribute or relationship.
+ *
+ * Tag and Tag values are themselves represented as Entities.
+ * Their exact logical and physical representations are TODO.
  */
-class Class extends Entity {
+public class Tag extends Entity {
 
-    Class(EntityId id) {
-        super(id);
+    public Tag(EntityId id, Kind kind) {
+        super(id, kind);
     }
 }
 
 
 // ============================================================
-// 5. Action
+// Class
 // ============================================================
 
 /**
- * Provisional common base class of behavioral Entities.
- * This inheritance decision remains subject to revision.
+ * Class describes the semantic category of an Entity.
+ *
+ * A Class declares supported Actions through an Actions Tag.
  */
-abstract class Action extends Entity {
+public class EntityClass extends Entity {
 
-    protected Action(EntityId id) {
-        super(id);
+    public EntityClass(EntityId id, Kind kind) {
+        super(id, kind);
     }
+
+    // Actions Tag and its value representation are TODO.
 }
 
 
 // ============================================================
-// 6. Text
+// Action
 // ============================================================
 
 /**
- * Text is an Entity.
- * Its internal representation is TODO.
+ * An Action is an independent Entity.
+ *
+ * It defines an action interface signature and semantics.
+ * Actions may be reused by multiple Classes.
+ *
+ * Execution scheduling is outside this static declaration model.
  */
-class Text extends Entity {
+public class Action extends Entity {
 
-    Text(EntityId id) {
-        super(id);
+    public Action(EntityId id, Kind kind) {
+        super(id, kind);
     }
 }
 
 
 // ============================================================
-// 7. Account
-// ============================================================
-
-class Account extends Entity {
-
-    public Set<EntityId> accounts;
-
-    public Set<EntityId> sites;
-
-    Account(EntityId id) {
-        super(id);
-    }
-}
-
-// User is an Account usage, not an independent Class.
-// Java has no direct type-alias mechanism.
-
-
-// ============================================================
-// 8. Station
+// Account and User
 // ============================================================
 
 /**
- * A device or computing node.
+ * Account represents ownership and resource authority.
  */
-class Station extends Entity {
+public class Account extends Entity {
 
-    public Set<EntityId> sites;
+    public Account(EntityId id, Kind kind) {
+        super(id, kind);
+    }
 
-    Station(EntityId id) {
-        super(id);
+    // An Account with an owner Tag belongs to another Account.
+    // A top-level Account without owner is a User.
+    // Ownership-tree constraints are TODO.
+}
+
+
+// User is not a separate Class.
+// It is an Account without an owner Tag.
+
+
+// ============================================================
+// Environment
+// ============================================================
+
+/**
+ * Persistent configuration and workspace state belonging to a User.
+ * It persists across Stations.
+ */
+public class Environment extends Entity {
+
+    public Environment(EntityId id, Kind kind) {
+        super(id, kind);
     }
 }
 
 
 // ============================================================
-// 9. Site
+// Station
 // ============================================================
 
-class Site extends Entity {
+/**
+ * A physical device or computing node.
+ * A Station may host multiple Workspace instances.
+ */
+public class Station extends Entity {
 
-    public final EntityId account;
+    public Station(EntityId id, Kind kind) {
+        super(id, kind);
+    }
+}
 
-    public final EntityId station;
 
-    public Set<EntityId> actions;
+// ============================================================
+// Workspace
+// ============================================================
 
-    Site(
+/**
+ * A transient runtime instance created when a User signs in
+ * to a Station and loads the User's Environment.
+ *
+ * A Workspace is bound to one User and one Station.
+ * It does not own persistent environment state.
+ */
+public class Workspace extends Entity {
+
+    private final EntityId userId;
+    private final EntityId stationId;
+
+    public Workspace(
         EntityId id,
-        EntityId account,
-        EntityId station
+        Kind kind,
+        EntityId userId,
+        EntityId stationId
     ) {
-        super(id);
-        this.account = account;
-        this.station = station;
+        super(id, kind);
+        this.userId = userId;
+        this.stationId = stationId;
+    }
+
+    public EntityId userId() {
+        return userId;
+    }
+
+    public EntityId stationId() {
+        return stationId;
     }
 }
 
 
 // ============================================================
-// 10. ChatBox
+// TODO: protocol and implementation contracts
 // ============================================================
 
-/**
- * ChatBox is an independent Entity and an Action.
- * Its Structure is Stream.
- * Mutability remains undecided.
- */
-class ChatBox extends Action {
-
-    ChatBox(EntityId id) {
-        super(id);
-
-        this.type = new Type(
-            new EntityId("chatbox-type"),
-            Mutability.MUTABLE, // Placeholder
-            Structure.STREAM
-        );
-    }
-}
-
-
-// ============================================================
-// 11. Discovery
-// ============================================================
-
-interface TagDiscovery {
-
-    Set<Tag> discoverTags();
-}
-
-interface ActionDiscovery {
-
-    Set<EntityId> discoverActions();
-}
-
-
-// ============================================================
-// 12. Execution
-// ============================================================
-
-/**
- * General execution entry point.
- * Its formal status and exact semantics are TODO.
- */
-interface Exec<T, R> {
-
-    R exec(T target);
-}
-
-
-// ============================================================
-// 13. Unresolved definitions
-// ============================================================
-
-// TODO:
-// - Entity and Tag internal representation.
-// - Tag value semantics.
-// - Default Type semantics.
-// - Class inheritance and constraints.
-// - Action inheritance (provisional).
-// - exec semantics and formal status.
-// - Account ownership constraints.
-// - Site / Account / Station relationship representation.
-// - ChatBox mutability.
-// - Collection semantics.
+// - Opaque Entity ID byte layout and allocation.
+// - Core Tag definitions and their logical projections.
+// - Tag value representation.
+// - Class / Actions Tag representation.
+// - Action interface signature format.
+// - Mutable -> Immutable locking contract.
+// - Delete / tombstone semantics.
+// - Recall, synchronization, and cache contracts.
+// - Signin / Signout contracts.
+// - Authorization and credential policy.
+// - Physical inline representation and kernel APIs.
