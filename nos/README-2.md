@@ -24,7 +24,7 @@ Neora 彻底摒弃了传统操作系统的“文件—目录树”底层组织�
 
 ### 2.1 Entity 定义
 
-在 Neora 的逻辑模型中，一切事物皆为 Entity。系统中的数据、资源、属性（Tag）、语义分类（Class）、账户（Account）、设备（Station）、运行实例（Site）以及可执行动作（Action），在 API 契约层面均统一表现为 Entity。
+在 Neora 的逻辑模型中，一切事物皆为 Entity。系统中的数据、资源、属性（Tag）、语义分类（Class）、账户（Account）、设备（Station）、运行实例（Workspace）以及可执行动作（Action），在 API 契约层面均统一表现为 Entity。
 
 ### 2.2 全局 Entity 身份（Global Entity ID）
 
@@ -35,9 +35,9 @@ Neora 彻底摒弃了传统操作系统的“文件—目录树”底层组织�
 - 分配机制：初期采用中心化权威分配（支持向 Station 批量签发 ID 段租约以支持离线本地创建），兼顾全局唯一性与零共识开销。
 - 职责边界：ID 仅代表逻辑身份，不直接承担访问授权凭证职责。
 
-### 2.3 正交维度：Structure × Mutability（Type）
+### 2.3 正交维度：Structure × Mutability（Kind）
 
-每个 Entity 的 type 由两个完全正交的维度组合而成，一旦创建即不可更改：
+每个 Entity 的 kind 由两个完全正交的维度组合而成，一旦创建即不可更改：
 
 |结构类型 \ 可变性	|Mutable（可变）							|Immutable（不可变）
 |-					|-										|-
@@ -60,7 +60,7 @@ Neora 彻底摒弃了传统操作系统的“文件—目录树”底层组织�
 
 ### 3.2 通用核心 Tag
 
-系统定义了包括 id（全局唯一不可变标识）、type（编码结构与可变性组合）、class（指向语义类别）、owner（归属账户）、tags（自定义Tag集合）以及 name（人类可读标签）在内的核心 Tag 规范，详见规范原文。
+系统定义了包括 id（全局唯一不可变标识）、kind（编码结构与可变性组合）、class（指向语义类别）、owner（归属账户）、tags（自定义Tag集合）以及 name（人类可读标签）在内的核心 Tag 规范，详见规范原文。
 
 ### 3.3 Class 与 Action
 
@@ -68,7 +68,7 @@ Neora 彻底摒弃了传统操作系统的“文件—目录树”底层组织�
 - Action（可执行动作）：独立存在的 Entity，定义动作的接口签名与语义，可被多个 Class 复用。
 - 阶段边界：当前 v0.3 规范仅定义 Class 与 Action 的静态声明契约；具体的执行调度器留待运行时层实现绑定。
 
-## 4. 核心实体与运行环境（Account, Station & Site）
+## 4. 核心实体与运行环境（Account, Station & Workspace）
 
 ### 4.1 归属与持久环境
 
@@ -79,17 +79,17 @@ Neora 彻底摒弃了传统操作系统的“文件—目录树”底层组织�
 ### 4.2 设备与瞬时运行实例
 
 - Station：物理设备或计算节点，可同时承载多个运行实例。
-- Site：User 登录 Station 后加载其 Environment 所建立的瞬时运行实例（一对一绑定特定 User 与 Station）。
-- 状态分离原则：Site 仅承载运行时上下文，不保存持久化状态；用户登出时直接销毁对应 Site Entity。
+- Workspace：User 登录 Station 后加载其 Environment 所建立的瞬时运行实例（一对一绑定特定 User 与 Station）。
+- 状态分离原则：Workspace 仅承载运行时上下文，不保存持久化状态；用户登出时直接销毁对应 Workspace Entity。
 
 ## 5. 标准会话与访问控制流（勘误收敛版）
 
 一次典型的跨节点资源访问遵循四步闭环：
 
-1. Station.Signin：认证身份并加载 User.Environment，创建瞬时运行实例 Site S1。
+1. Station.Signin：认证身份并加载 User.Environment，创建瞬时运行实例 Workspace S1。
 2. Recall：根据全局 ID 定位资源，建立本地路由可达性并按需拉取至本地缓存。
-3. Read / Write / Append：通过当前 Site 上下文直接操作目标 Entity。
-4. Station.Signout：将会话变更写回 User.Environment 并追加审计日志，随后删除瞬时 Site S1。
+3. Read / Write / Append：通过当前 Workspace 上下文直接操作目标 Entity。
+4. Station.Signout：将会话变更写回 User.Environment 并追加审计日志，随后删除瞬时 Workspace S1。
 
 勘误说明：Recall 的核心职责是资源发现与缓存拉取，访问控制权限由独立的策略/凭证机制校验。
 
