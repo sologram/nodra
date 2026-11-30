@@ -478,3 +478,160 @@ Block 与 Stream 的存储组织特性可以被内核和存储实现利用，但
 | Workspace | User 在 Station 上的运行实例 |
 | Recall | 根据 Entity ID 定位并按需获取资源 |
 | Execution | 一次具体行为执行过程 |
+
+---
+
+# Neora OS：ELF 与 Action 的链接机制
+
+**设计补丁 v0.1**
+
+## 1. 设计目标
+
+Neora 沿用 ELF 现有的目标文件、动态链接、符号表、重定位和装载机制。
+
+核心调整是将传统符号名称寻址改为 Entity ID 寻址，使 Action Entity ID 成为行为接口的权威身份，使 ELF Entity ID 确定具体二进制实现。
+
+不重新设计编译器、连接器和动态链接器的基本工作流程。
+
+## 2. 身份与编码
+
+### 2.1 Action ID
+
+- Action 使用全局唯一的 Entity ID。
+- ID 长度为 128 bit。
+- ELF Symbol Name 使用 Action ID 的 Base64URL 无填充编码。
+- 编码长度固定为 22 个字符。
+- 编码无损，不包含 NUL 字符。
+- Symbol 直接代表 Action ID，不需要额外映射表。
+
+### 2.2 ELF Entity ID
+
+- ELF Entity 使用全局唯一的 Entity ID。
+- ELF Entity ID 标识具体二进制对象。
+- ELF Entity ID 用于确定链接所采用的具体实现。
+- ELF Entity ID 与 Action ID 职责不同。
+
+## 3. Symbol 机制
+
+沿用 ELF 原有 Symbol 机制。
+
+| 项目 | Neora 语义 |
+|---|---|
+| Symbol Name | Action ID 的编码 |
+| Defined Symbol | 提供对应 Action 的实现入口 |
+| Undefined Symbol | 对应需要引用的 Action |
+| Symbol Table | 保存 Action ID 及其符号信息 |
+| Symbol Hash | 沿用 ELF 符号查找机制 |
+
+Action ID 标识行为契约，不代表实际函数地址。
+
+## 4. 编译与链接
+
+### 4.1 编译阶段
+
+- 编译器通过 Action 定义识别行为接口。
+- 源代码使用可读名称。
+- 编译器生成以 Action ID 为身份的 ELF Symbol。
+- 生成传统 ELF 目标文件（ET_REL）。
+
+### 4.2 链接阶段
+
+- 连接器解析 Action 引用。
+- 根据 ELF Entity ID 确定具体实现对象。
+- 在 ELF Symbol Table 中通过 Action ID 匹配实现入口。
+- 生成最终 ELF。
+- 保留必要的动态重定位信息。
+
+核心关系：
+
+- Action ID：确定调用哪个行为契约。
+- ELF Entity ID：确定使用哪个具体实现。
+
+同一个 Action 可以有不同实现，但一次链接使用的具体实现由 ELF Entity ID 确定。
+
+## 5. 动态依赖
+
+沿用 ELF 的 `.dynamic` 和 `DT_NEEDED` 机制。
+
+- `DT_NEEDED` 仍然表达动态依赖。
+- 依赖内容改为 ELF Entity ID 的 22 字符 Base64URL 编码。
+- 动态链接器读取依赖 ID。
+- 通过 Neora Recall 获取对应 ELF Entity。
+- 不依赖文件名、搜索路径或系统库目录确定依赖身份。
+
+ELF Entity ID 标识对象，不标识其物理存储位置。
+
+## 6. 重定位
+
+沿用 ELF 原有重定位机制。
+
+- Action ID 用于确定符号身份。
+- ELF Entity ID 用于确定实现来源。
+- 重定位负责将符号入口绑定到实际运行地址。
+- Action ID 不直接作为机器指令中的函数地址。
+
+静态链接和动态链接继续遵循 ELF 原有机制。
+
+## 7. ELF 类型
+
+沿用 ELF Header 中的 `e_type`：
+
+| 类型 | 含义 |
+|---|---|
+| ET_REL | 可重定位目标文件 |
+| ET_EXEC | 可执行文件 |
+| ET_DYN | 共享对象，也可用于 PIE 可执行文件 |
+
+不引入 Library 作为独立的 Neora 系统概念。
+
+动态库是传统软件工程对特定 ELF 对象的称呼。
+
+ELF Entity 是统一的二进制对象，其具体用途由 ELF 自身的类型和结构描述。
+
+## 8. 程序入口
+
+区分两种机制：
+
+- `e_entry`：可执行程序的启动入口。
+- Symbol：行为接口及其实现入口。
+
+普通 Action 通过 Action ID 对应 Symbol。
+
+程序启动入口继续沿用 ELF 的 `e_entry`，不强行定义为普通 Action。
+
+## 9. 初始化与终止
+
+沿用 ELF 现有生命周期机制：
+
+- `.init_array`
+- `.fini_array`
+- `DT_INIT`
+- `DT_FINI`
+
+初始化、终止时机及调用顺序沿用传统动态链接机制。
+
+不要求将 Constructor、Destructor 重新定义为 Action。
+
+## 10. 暂缓讨论
+
+以下内容不属于本补丁当前确定范围：
+
+- Symbol Binding 与 Visibility 的完整规则。
+- Weak Symbol 的处理。
+- TLS。
+- ELF Entity 的通用内容管理规则。
+- ELF 格式之外的二进制格式。
+- 动态库卸载及复杂运行时条件。
+
+## 11. 核心结论
+
+Neora 沿用 ELF 的既有二进制组织、符号表、动态依赖、重定位和装载机制。
+
+主要变化集中在身份寻址：
+
+1. Action ID 取代传统函数名称，成为 Symbol 的权威身份。
+2. ELF Entity ID 确定具体二进制实现。
+3. ELF Entity ID 取代传统动态库名称，成为动态依赖的寻址依据。
+4. Neora Recall 负责根据 ELF Entity ID 获取二进制对象。
+
+**逻辑上使用 Entity ID，执行层复用 ELF。**
