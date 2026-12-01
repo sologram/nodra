@@ -6,10 +6,7 @@
 
 - ELF 是一个 Class。
 - ELF 目前没有父类。
-- ELF Entity 是普通 Entity，具有全局 Entity ID。
 - ELF 的特殊性在于内容格式及相应处理能力。
-- 不为 ELF 另设身份、权限或生命周期机制。
-- ELF Entity 的可变性由 Entity 的 kind 决定。
 
 ## 2. 符号机制
 
