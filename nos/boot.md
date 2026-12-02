@@ -1,4 +1,4 @@
-# Neora OS 自举、升级与安装
+# 自举、升级与安装
 
 **版本**：v0.5（修订 v0.4：内核不管安装——boot 记录写入归 installer，三角色零重叠
 〔内核 / installer / bootloader〕；「出生之笔」废花名，统一改称 installer——角色
