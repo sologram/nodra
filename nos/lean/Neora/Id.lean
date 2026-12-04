@@ -106,4 +106,99 @@ theorem id_no_reuse (ops : List IdOp) (r : Registry) {id : GlobalId}
     show (Registry.run (r.apply op) ops).lookup id = some .retired
     exact ih (r.apply op) (retired_stable r op h)
 
+
+-- 句柄不出境与晋升（id.md §本地句柄、§晋升） ------------------------
+
+/-- 引用形态（id.md §本地句柄/§晋升）：共享内容中只允许出现全局 ID；
+句柄在序列化 / 分发时一律解析替换。 -/
+inductive Ref where
+  | global (id : GlobalId)
+  | handle (h : LocalHandle)
+
+/-- 本地句柄表：句柄 → 全局 ID 绑定（晋升时建立，id.md §晋升）。 -/
+structure HandleTable where
+  bind : LocalHandle → Option GlobalId
+
+/-- 序列化单条引用（id.md §本地句柄闭包规则）：句柄一律解析替换；
+无绑定（未晋升）即拒绝出口。 -/
+def serialize (t : HandleTable) : Ref → Option GlobalId
+  | .global id => some id
+  | .handle h => t.bind h
+
+/-- 共享内容 = 引用列表（骨架）。 -/
+abbrev Content := List Ref
+
+/-- 序列化共享内容：全部解析成功才得全局 ID 列表。 -/
+def serializeAll (t : HandleTable) : Content → Option (List GlobalId)
+  | [] => some []
+  | r :: c' =>
+    match serialize t r, serializeAll t c' with
+    | some id, some ids => some (id :: ids)
+    | _, _ => none
+
+/-- `handle_not_exported`（id.md §本地句柄闭包规则）：未绑定句柄
+堵死出口——序列化产物只可能是全局 ID 列表或失败，句柄不出境。
+「句柄出现在分发内容中是可静态检测的缺陷」的协议面形态。 -/
+theorem unbound_handle_blocks_export (t : HandleTable) (c : Content)
+    (h : LocalHandle) (hin : Ref.handle h ∈ c) (hnb : t.bind h = none) :
+    serializeAll t c = none := by
+  induction c with
+  | nil => cases hin
+  | cons r c' ih =>
+    simp only [List.mem_cons] at hin
+    rcases hin with rfl | hin
+    · simp [serializeAll, serialize, hnb]
+    · have ihc : serializeAll t c' = none := ih hin
+      simp only [serializeAll]
+      cases hs : serialize t r with
+      | none => simp
+      | some id =>
+        simp [ihc]
+
+/-- 实体（骨架）：本地句柄 + 引用集。 -/
+structure Ent where
+  self : LocalHandle
+  refs : List Ref
+
+/-- 晋升沿引用闭包传递（id.md §晋升）：被晋升实体所引用的实体须
+同经晋升，或引用被改写 / 断开——待晋升集合对句柄引用封闭。 -/
+def PromoteClosed (es : List Ent) : Prop :=
+  ∀ e ∈ es, ∀ r ∈ e.refs, match r with
+    | .global _ => True
+    | .handle h => ∃ e' ∈ es, e'.self = h
+
+/-- 晋升闭包集的序列化可解：每条引用要么是全局 ID，要么是已晋升
+句柄的绑定——晋升后无未绑定句柄残留。 -/
+theorem promotion_closure (es : List Ent) (t : HandleTable)
+    (hclosed : PromoteClosed es)
+    (hbound : ∀ e ∈ es, t.bind e.self ≠ none) :
+    ∀ e ∈ es, ∀ r ∈ e.refs, serialize t r ≠ none := by
+  intro e he r hr
+  rcases r with id | h
+  · simp [serialize]
+  · have hin := hclosed e he _ hr
+    obtain ⟨e', he', hself⟩ := hin
+    have hnb := hbound e' he'
+    simp [serialize]
+    intro hnone
+    rw [← hself] at hnone
+    exact hnb hnone
+
+/-- 可见性（id.md §晋升「未晋升，同步机器不可见」）：分发 API
+仅作用于已具全局 ID 的实体。 -/
+def visible (t : HandleTable) (e : Ent) : Prop :=
+  t.bind e.self ≠ none
+
+/-- 分发步（骨架）：只分发可见实体。 -/
+inductive Dist : HandleTable → Ent → Prop where
+  | distribute (t : HandleTable) (e : Ent) (h : visible t e) : Dist t e
+
+/-- `unpromoted_invisible`：未晋升实体在结构上不可分发——
+误分发不可能（id.md §晋升）。 -/
+theorem unpromoted_invisible (t : HandleTable) (e : Ent)
+    (hnb : t.bind e.self = none) : ¬ Dist t e := by
+  intro h
+  cases h with
+  | distribute hv => exact hv hnb
+
 end Neora

@@ -140,15 +140,12 @@ nos/lean/                     # Lean 4 项目（工具链见 lean-toolchain）
     │   ├── Linearization.lean # 线性化证明 + 不跨代撕裂（最难的单点）
     │   └── Tiers.lean         # 12 档感知偏序（hotswap-tiers.md）
     ├── Sync/
-    │   ├── Model.lean         # Station 状态机、对账协议、变更传播
-    │   ├── Convergence.lean   # eventual_convergence（最重的定理）
-    │   └── Tombstone.lean     # 墓碑、注销、修剪纪律
+    │   ├── Model.lean         # Station 状态机、对账协议、变更传播（含墓碑/注销，§3.3、§4.2）
+    │   └── Convergence.lean   # eventual_convergence（最重的定理）
     ├── Boot.lean              # boot 记录、锚、信任链（固件信任根留 axiom）
     ├── Domain.lean            # 三层域、隔离不传递（station.md）
     ├── Invariants.lean        # syscall.md §15 / id.md 安全不变量的统一陈述
-    └── Examples/              # 小场景可执行规格（def → 模拟器）
-        ├── SwapScenario.lean  #   典型切换五步
-        └── SyncScenario.lean  #   两站对账收敛
+    └── Examples.lean          # 小场景可执行规格（切换/对账两场景同文件）
 ```
 
 依赖链：`Crypto → Id → VersionChain → Call → Proc → HotSwap → Sync`；Invariants 横切。M1–M2 可不依赖 mathlib（纯结构 + 归纳）；序理论（Tiers、Domain）与偏序证明再引入 mathlib。
@@ -164,6 +161,8 @@ nos/lean/                     # Lean 4 项目（工具链见 lean-toolchain）
 | M3 | HotSwap/Linearization | `switch_linearizable`、`call_no_tear` | 月级 | ✅ 完成（`8bb5485`，每条调用的线性化） |
 | M4 | Sync/Convergence | `eventual_convergence`（+ `exists_fixpoint_reachable`、`prune_loses_version`、`monotone_no_fork`） | 月级 | ✅ 完成（`8fd1445`、`2a0bcab`） |
 | M5 | Boot + Domain + Tiers | 外围补全（`trust_transfers`、`quarantine_not_transitive`、`le_trans`） | 周级 | ✅ 完成（`7db13cd`） |
+| M6 | Call + Manifest + Examples | 补齐模块树（`unverified_not_exec`、`token_chain_root`、`swap_scenario`） | 周级 | ✅ 完成（`b2346a1`） |
+| M7 | 定理清单收口 | `unbound_handle_blocks_export`、`promotion_closure`、`unpromoted_invisible`、`replay_rejected`、`growth_only_at_commit`、`material_only_at_promote` | 周级 | ✅ 完成 |
 
 M1 + M2 做完即兑现「逼出规格矛盾」的价值。最易藏矛盾处：指针判据与悬停执行豁免的交界；试用期副作用约束与落账语义的一致性；三笔债的强制点（工具链 / 就绪 / 切换）与 hotswap.md §10 待定的相互依赖。
 

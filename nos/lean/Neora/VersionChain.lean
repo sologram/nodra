@@ -69,4 +69,33 @@ theorem version_monotone :
       · simp only [Chain.get?] at hk hk'
         exact ih h.2 k v v' hk hk'
 
+-- 版本链生长点（syscall.md §15、§10.3） ----------------------------
+
+/-- 版本链生长点（syscall.md §15）：签名版本仅由共享提交（commit）产生。 -/
+inductive Grow : Chain → Chain → Prop where
+  | commit (c : Chain) (v : Version) (hmono : Chain.Monotone (v :: c)) :
+      Grow c (v :: c)
+
+/-- 链状态：版本链 + 本地未共享写入（syscall.md §6.2——本地写入
+不产生版本，§10.3）。 -/
+structure ChainState where
+  chain : Chain
+  dirty : Bool
+
+/-- 本地操作：写（不触链）与共享提交（链的唯一生长点）。 -/
+inductive ChainOp : ChainState → ChainState → Prop where
+  | write (s : ChainState) : ChainOp s { s with dirty := true }
+  | commit (s : ChainState) (v : Version)
+      (hmono : Chain.Monotone (v :: s.chain)) :
+      ChainOp s { s with chain := v :: s.chain, dirty := false }
+
+/-- 版本链生长点唯一：链变化只经 commit——本地写入不产生版本
+（syscall.md §10.3、§6.2）。 -/
+theorem growth_only_at_commit {s s' : ChainState} (h : ChainOp s s')
+    (hgrow : s'.chain ≠ s.chain) :
+    ∃ v, s'.chain = v :: s.chain ∧ Chain.Monotone s'.chain := by
+  cases h with
+  | write => exact absurd rfl hgrow
+  | commit v hmono => exact ⟨v, rfl, hmono⟩
+
 end Neora
