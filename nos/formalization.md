@@ -157,15 +157,17 @@ nos/lean/                     # Lean 4 项目（工具链见 lean-toolchain）
 
 ## 5. 里程碑
 
-| 里程碑 | 内容 | 产出 | 量级 |
-| --- | --- | --- | --- |
-| M1 | Crypto + Basic + Id + VersionChain | 单实体不变量（`id_no_reuse`、`version_monotone` 等） | 天级 |
-| M2 | Proc + HotSwap/Basic + Protocol + Invariants | 状态机 + 不变量保持（`pointer_sound`、`rollback_not_undo`） | 周级 |
-| M3 | HotSwap/Linearization | `switch_linearizable`、`call_no_tear` | 月级 |
-| M4 | Sync/Convergence | `eventual_convergence` | 月级 |
-| M5 | Boot + Domain + Tiers | 外围补全 | 周级 |
+| 里程碑 | 内容 | 产出 | 量级 | 状态 |
+| --- | --- | --- | --- | --- |
+| M1 | Crypto + Basic + Id + VersionChain | 单实体不变量（`id_no_reuse`、`version_monotone` 等） | 天级 | ✅ 完成（`0bbce63`） |
+| M2 | Proc + HotSwap/Basic + Protocol + Invariants | 状态机 + 不变量保持（`pointer_sound`、`rollback_not_undo`） | 周级 | ✅ 完成（`8bb5485`） |
+| M3 | HotSwap/Linearization | `switch_linearizable`、`call_no_tear` | 月级 | ✅ 完成（`8bb5485`，每条调用的线性化） |
+| M4 | Sync/Convergence | `eventual_convergence`（+ `exists_fixpoint_reachable`、`prune_loses_version`、`monotone_no_fork`） | 月级 | ✅ 完成（`8fd1445`、`2a0bcab`） |
+| M5 | Boot + Domain + Tiers | 外围补全（`trust_transfers`、`quarantine_not_transitive`、`le_trans`） | 周级 | ✅ 完成（`7db13cd`） |
 
 M1 + M2 做完即兑现「逼出规格矛盾」的价值。最易藏矛盾处：指针判据与悬停执行豁免的交界；试用期副作用约束与落账语义的一致性；三笔债的强制点（工具链 / 就绪 / 切换）与 hotswap.md §10 待定的相互依赖。
+
+**完成注记**：§6 验收口径已满——第一批定理清单全部落成 Lean 语句，`id_no_reuse`、`version_monotone`、`pointer_sound`、`rollback_not_undo` 四条完整证明。M2/M3 建模逼出的四处规格欠定已写回 hotswap.md §10（见 §6 回馈记录）。全套在 nos/lean/ 构建通过、无 `sorry`。
 
 ---
 
