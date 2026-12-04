@@ -141,4 +141,153 @@ theorem tombstone_permanent {p p' : Pair} (h : Steps p p') {t : Tombstone}
   · exact Or.inl (c1 t hl)
   · exact Or.inr (d1 t hr)
 
+-- 保留前提的反面：修剪（sync.md §4.2） --------------------------------
+
+/-- 修剪步（sync.md §4.2）：本地回收版本。「保留」前提（§2.2 前提 2）
+禁止的正是对方接收前的这一步——`Step` 步集不含修剪，
+即该前提的模型面。注销标记豁免修剪（裁决 #17），故
+`versions` 可换、`tombs` 不动。 -/
+inductive StepPrune : Pair → Pair → Prop where
+  | ofStep {p p' : Pair} : Step p p' → StepPrune p p'
+  | pruneA (p : Pair) (vs : List Version)
+      (hsub : ∀ w ∈ vs, w ∈ p.a.versions) :
+      StepPrune p { p with a := { versions := vs, tombs := p.a.tombs } }
+  | pruneB (p : Pair) (vs : List Version)
+      (hsub : ∀ w ∈ vs, w ∈ p.b.versions) :
+      StepPrune p { p with b := { versions := vs, tombs := p.b.tombs } }
+
+/-- 修剪步下的缺席保持：拉取只搬运既有版本，修剪只删——
+两站都没有的版本，任何步迹都无法复原。 -/
+theorem absence_preserved {p p' : Pair} (h : StepPrune p p') (v : Version)
+    (ha : v ∉ p.a.versions) (hb : v ∉ p.b.versions) :
+    v ∉ p'.a.versions ∧ v ∉ p'.b.versions := by
+  cases h with
+  | ofStep s =>
+    cases s with
+    | pullVersionL w hw hnew =>
+      exact ⟨ha, fun hmem => by
+        simp [LocalState.learn, List.mem_cons] at hmem
+        rcases hmem with rfl | hmem
+        · exact ha hw
+        · exact hb hmem⟩
+    | pullVersionR w hw hnew =>
+      exact ⟨fun hmem => by
+        simp [LocalState.learn, List.mem_cons] at hmem
+        rcases hmem with rfl | hmem
+        · exact hb hw
+        · exact ha hmem, hb⟩
+    | pullTombL t ht hnew => exact ⟨ha, hb⟩
+    | pullTombR t ht hnew => exact ⟨ha, hb⟩
+  | pruneA vs hsub =>
+    exact ⟨fun hmem => ha (hsub v hmem), hb⟩
+  | pruneB vs hsub =>
+    exact ⟨ha, fun hmem => hb (hsub v hmem)⟩
+
+/-- 「保留」前提的非空洞性（sync.md §2.2 前提 2、§4.2）：一旦允许
+修剪步，版本可以在对方接收前消失——合流内容（并集）不被保持，
+离线副本永远缺员。 -/
+theorem prune_loses_version (v : Version) :
+    ∃ p q, StepPrune p q ∧ v ∈ p.a.versions ∧
+      v ∉ q.a.versions ∧ v ∉ q.b.versions := by
+  refine ⟨⟨⟨[v], []⟩, ⟨[], []⟩⟩, ⟨⟨[], []⟩, ⟨[], []⟩⟩, ?_, ?_, ?_, ?_⟩
+  · exact StepPrune.pruneA _ [] (fun w hw => by cases hw)
+  · simp [List.mem_cons]
+  · intro h; cases h
+  · intro h; cases h
+
+-- 分叉检测（sync.md §4.1、§4.4） ------------------------------------
+
+/-- 分叉判据（sync.md §4.4）：同号不同内容——「同号不同哈希即分叉」。
+不可变 kind 上这是血统异常（污染信号，§4.1）；可变 kind 上是
+预期行为，合并语义归应用层。 -/
+def IsFork (v w : Version) : Prop :=
+  v.no = w.no ∧ v.content ≠ w.content
+
+/-- 成员即有索引。 -/
+theorem mem_iff_get? (c : Chain) (v : Version) :
+    v ∈ c ↔ ∃ i, c.get? i = some v := by
+  induction c with
+  | nil =>
+    constructor
+    · intro h; cases h
+    · intro h; obtain ⟨i, hi⟩ := h; simp [Chain.get?] at hi
+  | cons x c' ih =>
+    constructor
+    · intro h
+      simp only [List.mem_cons] at h
+      rcases h with rfl | h
+      · exact ⟨0, by simp [Chain.get?]⟩
+      · obtain ⟨i, hi⟩ := ih.mp h
+        exact ⟨i + 1, by simp [Chain.get?]; exact hi⟩
+    · intro h
+      obtain ⟨i, hi⟩ := h
+      rcases i with _ | i
+      · simp [Chain.get?] at hi
+        cases hi
+        simp [List.mem_cons]
+      · simp [Chain.get?] at hi
+        have hmem := ih.mpr ⟨i, hi⟩
+        simp [List.mem_cons]
+        exact Or.inr hmem
+
+/-- 单调链严格递减（沿新→旧方向）：索引大者版本号小。 -/
+theorem monotone_strict :
+    ∀ (c : Chain), c.Monotone →
+      ∀ i j v w, i < j → c.get? i = some v → c.get? j = some w → v.no > w.no := by
+  intro c
+  induction c with
+  | nil =>
+    intro _ i j v w _ hi _
+    simp [Chain.get?] at hi
+  | cons x c' ih =>
+    intro h i j v w hij hi hj
+    rcases i with _ | i
+    · simp only [Chain.get?] at hi
+      cases hi
+      rcases j with _ | j
+      · omega
+      · simp only [Chain.get?] at hj
+        rcases c' with _ | ⟨y, rest⟩
+        · simp [Chain.get?] at hj
+        · have h1 : x.no = y.no + 1 := h.1
+          have h2 : Chain.Monotone (y :: rest) := h.2
+          rcases j with _ | j
+          · simp [Chain.get?] at hj
+            cases hj
+            rw [h1]
+            exact Nat.lt_succ_self w.no
+          · have hyw : y.no > w.no :=
+              ih h2 0 (j + 1) y w (by omega) (by simp [Chain.get?]) hj
+            rw [h1]
+            exact Nat.lt_trans hyw (Nat.lt_succ_self y.no)
+    · rcases j with _ | j
+      · omega
+      · simp only [Chain.get?] at hi hj
+        rcases c' with _ | ⟨y, rest⟩
+        · simp [Chain.get?] at hi
+        · exact ih h.2 i j v w (by omega) hi hj
+
+/-- 不可变 kind 分叉不可能（sync.md §4.1）：单调链上版本号两两相异——
+同号即同版本。不同内容而同号（血统异常）在结构上不可能，
+出现即污染信号（§7.3），不是合并候选。 -/
+theorem monotone_no_fork (c : Chain) (h : c.Monotone) (v w : Version)
+    (hv : v ∈ c) (hw : w ∈ c) (hf : IsFork v w) : False := by
+  obtain ⟨hfno, hfne⟩ := hf
+  obtain ⟨i, hi⟩ := (mem_iff_get? c v).mp hv
+  obtain ⟨j, hj⟩ := (mem_iff_get? c w).mp hw
+  rcases Nat.lt_trichotomy i j with hij | heq | hji
+  · have := monotone_strict c h i j v w hij hi hj
+    rw [hfno] at this
+    exact absurd this (Nat.lt_irrefl w.no)
+  · subst heq
+    have : v = w := by
+      have h1 := hi
+      rw [hj] at h1
+      cases h1
+      rfl
+    exact hfne (congrArg Version.content this)
+  · have := monotone_strict c h j i w v hji hj hi
+    rw [hfno] at this
+    exact absurd this (Nat.lt_irrefl w.no)
+
 end Neora.Sync
