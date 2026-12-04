@@ -12,3 +12,6 @@ import Neora.Sync.Convergence
 import Neora.Domain
 import Neora.Boot
 import Neora.HotSwap.Tiers
+import Neora.Manifest
+import Neora.Call
+import Neora.Examples

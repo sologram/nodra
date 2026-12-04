@@ -58,4 +58,13 @@ axiom prf : Seed → Nat → ByteArray
 axiom prf_injective_in_counter (s : Seed) {n m : Nat} :
     prf s n = prf s m → n = m
 
+/-- 不透明类型的可判定相等（骨架以公理给出——真实现为字节比较）。 -/
+axiom hashBEq : Hash → Hash → Bool
+
+axiom hashBEq_eq (a b : Hash) : hashBEq a b = true ↔ a = b
+
+axiom keyBEq : PublicKey → PublicKey → Bool
+
+axiom keyBEq_eq (a b : PublicKey) : keyBEq a b = true ↔ a = b
+
 end Neora.Crypto
