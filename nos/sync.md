@@ -3,7 +3,7 @@
 **版本**：v0.3\
 **状态**：设计稿\
 **日期**：2026-12-03\
-**上游**：syscall.md v0.4（契约规格）、station.md v0.1（Station 模型与域边界）、README-2.md v0.4\
+**上游**：syscall.md v0.4（契约规格）、station.md v0.1（Station 模型与域边界）、README.md v0.4\
 **跨引**：boot.md v0.8（缓存槽位、pin 纪律、锚传递）；Hot Swap.md v0.7（试用期、前提④、回滚视界）；proc.md v0.1（进程模型、交接格式）；ELF 补丁 v0.2（符号机制）\
 **注**：本文不引入新契约原语，不另立花名；用语遵循 syscall.md 词表。与契约冲突处以 syscall.md 为准。同步协议语义（拉 + 提示 + 对账、血统链、信任与容灾、集群计算）以本文为权威；Station 模型与域边界以 station.md 为权威；传统网络协议共存与应用语义翻译归 compat.md（另行设计）；Account 本体与授权语义归凭证层；kind 契约的注册与语义审核归契约层。
 

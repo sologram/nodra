@@ -3,7 +3,7 @@
 **版本**：v0.1
 **状态**：设计稿
 **日期**：2026-12-03
-**上游**：syscall.md v0.4（契约规格）、README-2.md v0.4
+**上游**：syscall.md v0.4（契约规格）、README.md v0.4
 **跨引**：boot.md v0.8（自举与升级）；Hot Swap.md v0.7（热切换协议）；proc.md v0.1（进程模型）；station.md v0.1（Station 与域边界）；sync.md v0.1（同步与分布式协作）；ELF 补丁 v0.2（符号机制）
 **注**：本文不引入新契约原语，不另立花名；用语遵循 syscall.md 词表。与契约冲突处以 syscall.md 为准。本文定义四接口（ui / pi / mi / si）的统一公理、共同基础设施与交叉关系；各接口的详细设计归独立文档（pi.md / mi.md / ui.md / si.md），本文为其总纲。
 

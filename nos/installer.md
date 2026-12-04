@@ -4,7 +4,7 @@
 安装在运行系统上并发执行的形态改以描述句表达，不另立名）
 **状态**：设计稿
 **日期**：2026-12-02
-**上游**：syscall.md v0.3（契约规格）、boot.md v0.6（boot 记录与槽位约定）、README-2.md v0.4
+**上游**：syscall.md v0.4（契约规格）、boot.md v0.8（boot 记录与槽位约定）、README.md v0.4
 **注**：本文不引入新契约原语，不另立花名；用语遵循 syscall.md 词表。boot 记录格式
 （boot.md §4）、缓存槽位与 pin 纪律（boot.md §5）、自举路径（boot.md §3）本文只引用、
 不重定义。与契约冲突处以 syscall.md 为准。
