@@ -1,0 +1,5 @@
+name = "neora-lean"
+defaultTargets = ["Neora"]
+
+[[lean_lib]]
+name = "Neora"
