@@ -70,7 +70,7 @@
 
 **定理**：
 
-* `switch_linearizable`——切换可线性化（「换手时刻即线性化点」，hotswap.md §3c）；
+* `switch_linearizable`——切换可线性化（「换手时刻即线性化点」，hotswap.md §3c）。**落法：每条调用的线性化，不是全局点**——切换不是瞬时全局事件，每条调用各有自己的换手点；协议只承诺逐调用成立，且合法换手中各点允许互不相同（`per_call_not_global`）。
 * `call_no_tear`——调用帧不跨代撕裂：一个调用整体归属一代的投递语义（hotswap.md §3b）；
 * `pointer_sound`——闭包内无违规活指针（指针判据的可验收改写）；
 * `invariants_preserved`——切换前后 syscall.md §15 各条安全不变量成立（hotswap.md §9 的对照口径）；
@@ -112,7 +112,7 @@
 | `replay_impossible` | 回放 / 降级不可行 | sync.md §2.2 |
 | `pointer_sound` | 闭包内无违规活指针 | hotswap.md §3a 指针判据 |
 | `call_no_tear` | 调用帧不跨代撕裂 | hotswap.md §3b |
-| `switch_linearizable` | 切换点可线性化 | hotswap.md §3c |
+| `switch_linearizable` | 每条调用的线性化点（非全局点）落在调用区间内且与调用同代 | hotswap.md §3c |
 | `rollback_not_undo` | 回滚不撤销版本链 | hotswap.md §5 |
 | `unverified_not_exec` | 未验证不进执行路径 | syscall.md §15 |
 | `eventual_convergence` | 三前提 ⟹ 版本集 + 墓碑集对齐 | sync.md §2.2 |
