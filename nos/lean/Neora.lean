@@ -7,3 +7,5 @@ import Neora.HotSwap.Basic
 import Neora.HotSwap.Protocol
 import Neora.HotSwap.Linearization
 import Neora.Invariants
+import Neora.Sync.Model
+import Neora.Sync.Convergence
