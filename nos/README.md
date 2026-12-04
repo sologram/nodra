@@ -3,7 +3,8 @@
 **Global Entity-Centric Operating System**
 
 **状态**：架构设计稿  \
-**日期**：2026-11-30
+**日期**：2026-11-30\
+**原理**：principle-of-os.md v0.2（操作系统原理——从「事物原理」到系统设计的推导）
 
 ## 1. 核心定位
 

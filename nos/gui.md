@@ -2,7 +2,9 @@
 
 **Unified Cross-Device GUI Architecture**
 
-设计纲要 v0.4
+设计纲要 v0.4\
+**上游**：README.md v0.4（架构规范）\
+**跨引**：interface.md v0.1（接口体系总纲——ui 面详设归本文）
 
 ---
 
