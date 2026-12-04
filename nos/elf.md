@@ -6,16 +6,16 @@
 **状态**：设计稿\
 **日期**：2026-12-03\
 **上游**：syscall.md v0.4（契约规格）、boot.md v0.8（自举与升级）\
-**跨引**：Hot Swap.md v0.7（热切换协议——闭包、指针判据、降级纪律）\
+**跨引**：hotswap.md v0.7（热切换协议——闭包、指针判据、降级纪律）\
 **注**：本文不引入新契约原语，不另立花名；用语遵循 syscall.md 词表。与契约冲突处以 syscall.md 为准。
 
-**v0.2 变更**：A11 跨实体交互域界裁定——同闭包直调、跨闭包走 call(token)（§2.1）；B35 符号命名作用域拆分（实体边界符号用 Entity ID、内部符号沿用传统名）+ 版本锁定（推荐表示规约版本 1，24 字符含校验，采纳者义务落链接/装载侧）；B36 DT_NEEDED 定精确钉（ELF Entity ID），迁移 = 重链接，动态引用挂边界（§3、§6）；B37 依赖解析二分（机制沿用、寻址键 = Entity ID）、补 DT_SONAME 与查找域（§3）；B38 进程启动 stub 桥（与 boot.md §3 entry stub 同构）、「内核不识别 ELF」措辞统一为契约面/实现面二分（§4）；B39 Data Symbol 重定位接点注 + 跨实体数据引用入 Hot Swap 降级纪律清单（§2.2）；C44 Undefined Symbol 集 = Action ID 需求集导出形态（§2.1）；C38 补上游与交叉引用；C39 class 标签注（§1）；C40 传统机制与闭包注（§5）；C41 内核 ELF Entity 注（§4）；C42 Symbol Versioning 替代表述（§5）；C43 符号:Action 基数（§2.1）。
+**v0.2 变更**：A11 跨实体交互域界裁定——同闭包直调、跨闭包走 call(token)（§2.1）；B35 符号命名作用域拆分（实体边界符号用 Entity ID、内部符号沿用传统名）+ 版本锁定（推荐表示规约版本 1，24 字符含校验，采纳者义务落链接/装载侧）；B36 DT_NEEDED 定精确钉（ELF Entity ID），迁移 = 重链接，动态引用挂边界（§3、§6）；B37 依赖解析二分（机制沿用、寻址键 = Entity ID）、补 DT_SONAME 与查找域（§3）；B38 进程启动 stub 桥（与 boot.md §3 entry stub 同构）、「内核不识别 ELF」措辞统一为契约面/实现面二分（§4）；B39 Data Symbol 重定位接点注 + 跨实体数据引用入 hotswap.md 降级纪律清单（§2.2）；C44 Undefined Symbol 集 = Action ID 需求集导出形态（§2.1）；C38 补上游与交叉引用；C39 class 标签注（§1）；C40 传统机制与闭包注（§5）；C41 内核 ELF Entity 注（§4）；C42 Symbol Versioning 替代表述（§5）；C43 符号:Action 基数（§2.1）。
 
 ---
 
 ## 1. ELF 的系统定位
 
-- ELF 是一个 Class（class 语义见 README §2.3，本文取「内容格式与处理能力」义）。
+- ELF 是一个 Class（class 语义见 README.md §2.3，本文取「内容格式与处理能力」义）。
 - ELF 目前没有父类。
 - ELF 的特殊性在于内容格式及相应处理能力。
 
@@ -32,7 +32,7 @@
 - Defined Symbol 表示提供 Action 实现入口。
   - 符号 : Action 基数 = n:1（别名沿用传统 Binding / Visibility），实现入口由 Entity ID + 符号定位。
 - Undefined Symbol 表示引用 Action。
-  - **Undefined Symbol 集 = Action ID 需求集的导出形态**（升级预检输入，boot.md §12 步 3、Hot Swap.md §5 步 3）。
+  - **Undefined Symbol 集 = Action ID 需求集的导出形态**（升级预检输入，boot.md §12 步 3、hotswap.md §5 步 3）。
 - Action ID 确定行为契约。
 - ELF Entity ID 确定具体实现。
 
@@ -40,7 +40,7 @@
 
 - **同闭包内**（同进程链接集）交互走 ELF Symbol 直调（含内核 Action 经基座库封装——符号解析为 bind + call 的用户态桩）。
 - **跨闭包**交互走 `call(token, frame)`（syscall.md §2.3）。
-- 闭包即交换安全域（Hot Swap.md §3d「状态交接粒度 = 闭包粒度」）。
+- 闭包即交换安全域（hotswap.md §3d「状态交接粒度 = 闭包粒度」）。
 
 ### 2.2 Data Symbol
 
@@ -48,7 +48,7 @@
 - 沿用传统 ELF Symbol Type 区分函数与数据对象。
 - 不从 Data Symbol 推导独立的全局 Data Entity 管理机制。
 - 数据存储及访问语义不属于本补丁范围。
-- **重定位接点**：传统 Relocation 沿用，寻址对象 = 经 Entity ID 解析后的运行时地址。**跨实体数据引用**的交换安全域 = 闭包（§2.1）；被依赖实体换代时，跨实体数据指针的降级纪律见 Hot Swap.md §3a 指针判据与 §10 闭包判据细则。
+- **重定位接点**：传统 Relocation 沿用，寻址对象 = 经 Entity ID 解析后的运行时地址。**跨实体数据引用**的交换安全域 = 闭包（§2.1）；被依赖实体换代时，跨实体数据指针的降级纪律见 hotswap.md §3a 指针判据与 §10 闭包判据细则。
 
 ## 3. 依赖机制
 
@@ -117,7 +117,7 @@ ELF 处理机制使用 Neora 提供的通用系统能力。
 
 ELF Symbol Versioning 不作为 Neora 的基础机制重新引入——版本兼容语义由 Action ID 身份与清单承担（ABI 不同即 Action 不同，syscall.md §1.1）。
 
-**§5 各机制的跨代交接形态**（init/fini 状态、TLS 驻留位置等）随闭包判据定界（Hot Swap.md §10 闭包载荷选边）。
+**§5 各机制的跨代交接形态**（init/fini 状态、TLS 驻留位置等）随闭包判据定界（hotswap.md §10 闭包载荷选边）。
 
 ## 6. 设计边界
 
